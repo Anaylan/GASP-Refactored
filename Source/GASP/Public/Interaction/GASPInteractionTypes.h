@@ -38,7 +38,8 @@ struct GASP_API FCharacterInteractionOutput
 /**
  * One participant's share of a running interaction.
  *
- * Result travels whole, because Blueprint reads it back out of the character's task state through
+ * Result travels whole, because every machine stores it in the participant's
+ * UGASPCharacterInteractionComponent::InteractionResult, which Blueprint reads through
  * IGASPInteractionInterface::GetInteractionResult and expects a complete FPoseSearchBlueprintResult.
  *
  * Actor is carried alongside it because it cannot be recovered from Result on a remote machine:

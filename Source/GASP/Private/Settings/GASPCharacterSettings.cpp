@@ -10,7 +10,7 @@ namespace
 	void CollectTablePaths(const UGASPCharacterSettings& Settings, TArray<FSoftObjectPath>& OutPaths)
 	{
 		OutPaths.Reset();
-		OutPaths.Reserve(6);
+		OutPaths.Reserve(5);
 
 		const auto AddIfSet = [&OutPaths](const TSoftObjectPtr<UChooserTable>& Table)
 		{
@@ -28,7 +28,6 @@ namespace
 		AddIfSet(Settings.RotationCurveTable);
 		AddIfSet(Settings.TraversalTable);
 		AddIfSet(Settings.GetUpTable);
-		AddIfSet(Settings.InteractionTable);
 	}
 }
 

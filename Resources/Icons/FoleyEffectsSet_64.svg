@@ -1,0 +1,31 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="Magnet" gradientUnits="userSpaceOnUse" x1="0" y1="11" x2="0" y2="27">
+<stop offset="0" stop-color="#808080"/>
+<stop offset="0.5" stop-color="#E0E0E0"/>
+<stop offset="1" stop-color="#808080"/>
+</linearGradient>
+<linearGradient id="Cone" gradientUnits="userSpaceOnUse" x1="0" y1="3" x2="0" y2="35">
+<stop offset="0" stop-color="#808080"/>
+<stop offset="0.5" stop-color="#E0E0E0"/>
+<stop offset="1" stop-color="#808080"/>
+</linearGradient>
+<linearGradient id="Surface" gradientUnits="userSpaceOnUse" x1="0" y1="41" x2="0" y2="59">
+<stop offset="0" stop-color="#F2F2F2"/>
+<stop offset="1" stop-color="#A6A6A6"/>
+</linearGradient>
+</defs>
+<path d="M24.5 11.5H21.5C18.2 11.5 16.5 14.5 16.5 19C16.5 23.5 18.2 26.5 21.5 26.5H24.5Z" fill="url(#Magnet)"/>
+<path d="M25.5 11L35 3.8C36 3.1 37 3.6 37 4.8V33.2C37 34.4 36 34.9 35 34.2L25.5 27Z" fill="url(#Cone)"/>
+<path d="M41 10.5C47.5 14.5 47.5 23.5 41 27.5C43.4 22.5 43.4 15.5 41 10.5Z" fill="#F2F2F2"/>
+<path d="M46 5C56.5 11.5 56.5 26.5 46 33C51.3 25 51.3 13 46 5Z" fill="#999999"/>
+<rect x="4" y="41" width="17" height="18" rx="1.5" fill="url(#Surface)"/>
+<path d="M4 47H21M4 53H21M12.5 41V47M8.2 47V53M16.8 47V53M12.5 53V59" stroke="#4D4D4D" stroke-width="1.6"/>
+<rect x="23.5" y="41" width="17" height="18" rx="1.5" fill="#666666"/>
+<circle cx="28.2" cy="46" r="2.2" fill="#E6E6E6"/>
+<circle cx="35.5" cy="47.4" r="2.8" fill="#E6E6E6"/>
+<circle cx="29.8" cy="53.6" r="2.8" fill="#E6E6E6"/>
+<circle cx="37" cy="54.8" r="1.7" fill="#E6E6E6"/>
+<rect x="43" y="41" width="17" height="18" rx="1.5" fill="url(#Surface)"/>
+<path d="M43 46.5C47.5 44 55 49.5 60 46M43 53C48 50 54.5 56 60 52.5" stroke="#4D4D4D" stroke-width="1.6"/>
+</svg>

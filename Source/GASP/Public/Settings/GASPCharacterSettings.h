@@ -39,8 +39,6 @@ public:
 	TSoftObjectPtr<UChooserTable> TraversalTable{nullptr};
 	UPROPERTY(EditAnywhere, Category="Choosers", BlueprintReadOnly)
 	TSoftObjectPtr<UChooserTable> GetUpTable{nullptr};
-	UPROPERTY(EditAnywhere, Category="Choosers", BlueprintReadOnly)
-	TSoftObjectPtr<UChooserTable> InteractionTable{nullptr};
 	
 	virtual void PostLoad() override;
 

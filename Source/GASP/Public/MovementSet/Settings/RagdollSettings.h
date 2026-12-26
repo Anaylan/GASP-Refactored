@@ -4,21 +4,18 @@
 #include "UObject/Object.h"
 #include "RagdollSettings.generated.h"
 
-/**
- * Capsule shape the character takes while ragdolling. Registered by UMovementMode_Ragdolling through
- * SharedSettingsClasses and consumed by FMovementModifier_Ragdoll, which owns the resize itself.
- */
+// Capsule shape while ragdolling, applied by URagdollModifierLogic.
 UCLASS()
 class GASP_API URagdollSettings : public UObject, public IMovementSettingsInterface
 {
 	GENERATED_BODY()
 
 public:
-	// Capsule half height while ragdolling. The radius is left alone.
+	// Capsule half height while ragdolling.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Ragdoll", meta = (ClampMin = "0", UIMin = "0", ForceUnits = "cm"))
 	float CapsuleHalfHeight = 34.f;
 
-	// Eye height while ragdolling, applied to the owning pawn.
+	// Eye height while ragdolling.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Ragdoll", meta = (ClampMin = "0", UIMin = "0", ForceUnits = "cm"))
 	float CapsuleEyeHeight = 34.f;
 

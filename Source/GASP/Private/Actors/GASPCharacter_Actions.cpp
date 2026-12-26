@@ -141,10 +141,7 @@ void AGASPCharacter::TryPlayGetUpMontage()
 	UPoseSearchLibrary::OverridePoseHistoryFromOwningMesh(AnimInstance, TEXT("PoseHistory"));
 
 	FGASPGetUpInput Input;
-	if (const auto* State{TaskStates.FindDataByType<FRagdollingState>()})
-	{
-		Input.bRollingGetup = FGASPRagdollLibrary::ShouldRollingGetUp(*State);
-	}
+	Input.bRollingGetup = FGASPRagdollLibrary::ShouldRollingGetUp(RagdollTask->GetRagdollingState());
 
 	auto* MovementMode{
 		CharacterMotionComponent->FindMovementModeByName(CharacterMotionComponent->GetNextMovementModeName())

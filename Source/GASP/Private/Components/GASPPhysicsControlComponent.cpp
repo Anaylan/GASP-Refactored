@@ -20,8 +20,7 @@ namespace GASPPhysicsControlVars
 
 UGASPPhysicsControlComponent::UGASPPhysicsControlComponent()
 {
-	// Default limbs for the UE mannequin skeleton. Data, not logic: a character with a different
-	// skeleton or a different number of legs overrides this in its Blueprint.
+	// UE mannequin legs. Other skeletons override this in Blueprint.
 	RagdollSelfCollisionGroups = {
 		FGASPBodyGroup{{TEXT("thigh_l"), TEXT("calf_l"), TEXT("foot_l")}},
 		FGASPBodyGroup{{TEXT("thigh_r"), TEXT("calf_r"), TEXT("foot_r")}}
@@ -37,7 +36,7 @@ void UGASPPhysicsControlComponent::BeginPlay()
 		CreateControlsAndBodyModifiersFromPhysicsControlAsset(Mesh, nullptr, NAME_None);
 	}
 
-	// Applied after the controls exist; invoking a profile before that has nothing to act on.
+	// Needs the controls created above.
 	SelectProfile(GASPPhysicsControlVars::ProfileIndex);
 
 	ProfileIndexChangedHandle = GASPPhysicsControlVars::CVarProfileIndex->OnChangedDelegate().AddWeakLambda(
@@ -59,7 +58,7 @@ TArray<FName> UGASPPhysicsControlComponent::GetProfileNames() const
 {
 	TArray<FName> Names;
 
-	// Profiles is the compiled runtime map; its insertion order matches the asset, which is what the index refers to.
+	// Map order matches the asset, the profile index relies on it.
 	if (const auto* Asset{PhysicsControlAsset.LoadSynchronous()})
 	{
 		Asset->Profiles.GetKeys(Names);
@@ -108,8 +107,7 @@ void UGASPPhysicsControlComponent::SelectProfile(const int32 Index)
 
 void UGASPPhysicsControlComponent::SetRagdollSelfCollision(USkeletalMeshComponent& Mesh, const bool bEnabled) const
 {
-	// Every pair of distinct limb groups, so the number of legs is a property of the character
-	// rather than of this function: two groups for a biped, six for a six-legged one.
+	// Every pair of distinct groups.
 	for (int32 First{0}; First < RagdollSelfCollisionGroups.Num(); ++First)
 	{
 		const auto& FirstBones{RagdollSelfCollisionGroups[First].BoneNames};

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "MovementMode_Smoothing.h"
+#include "DefaultMovementSet/Modes/SmoothWalkingMode.h"
 #include "MovementSet/GASPMovementInterface.h"
 #include "Types/TagTypes.h"
 #include "MovementMode_Sliding.generated.h"
@@ -11,7 +11,7 @@ namespace MovementModeNames
 }
 
 UCLASS(Blueprintable, BlueprintType)
-class GASP_API UMovementMode_Sliding : public UMovementMode_Smoothing, public IGASPMovementInterface
+class GASP_API UMovementMode_Sliding : public USmoothWalkingMode, public IGASPMovementInterface
 {
 	GENERATED_BODY()
 

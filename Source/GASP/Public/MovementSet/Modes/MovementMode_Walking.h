@@ -1,6 +1,6 @@
 #pragma once
 
-#include "MovementMode_Smoothing.h"
+#include "DefaultMovementSet/Modes/SmoothWalkingMode.h"
 #include "MovementSet/GASPMovementInterface.h"
 #include "Types/TagTypes.h"
 #include "MovementMode_Walking.generated.h"
@@ -10,8 +10,9 @@ DECLARE_STATS_GROUP(TEXT("MovementWalkStats"), STATGROUP_Movement_Walk, STATCAT_
 DECLARE_CYCLE_STAT(TEXT("GenerateWalkMove Logic"), STAT_GenerateWalkMove, STATGROUP_Movement_Walk);
 
 class UGASPGaitSettings;
+	
 UCLASS(Blueprintable, BlueprintType)
-class GASP_API UMovementMode_Walking : public UMovementMode_Smoothing, public IGASPMovementInterface
+class GASP_API UMovementMode_Walking : public USmoothWalkingMode, public IGASPMovementInterface
 {
 	GENERATED_BODY()
 

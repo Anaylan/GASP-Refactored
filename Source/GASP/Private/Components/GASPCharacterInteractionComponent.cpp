@@ -1,7 +1,5 @@
 #include "Components/GASPCharacterInteractionComponent.h"
 
-#include "Chooser.h"
-#include "ChooserFunctionLibrary.h"
 #include "MoverComponent.h"
 #include "Actors/GASPCharacter.h"
 #include "Animation/AnimInstance.h"
@@ -11,21 +9,20 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Interfaces/GASPInteractionInterface.h"
 #include "MoveLibrary/PlayMoverMontageCallbackProxy.h"
-#include "MovementSet/GASPMoverComponent.h"
 #include "Net/Core/PushModel/PushModel.h"
 #include "Net/UnrealNetwork.h"
 #include "PoseSearch/PoseSearchDatabase.h"
 #include "PoseSearch/PoseSearchInteractionAsset.h"
 #include "PoseSearch/PoseSearchInteractionLibrary.h"
-#include "Settings/GASPCharacterSettings.h"
+#include "PoseSearch/PoseSearchLibrary.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(GASPCharacterInteractionComponent)
 
 namespace
 {
-	/** Pose history node name expected in participant anim graphs. */
+	// Node name in the participants' anim graphs.
 	static const FName PoseHistoryName{TEXTVIEW("PoseHistory")};
-
+	
 	bool IsInteractionSlotBusy(const UAnimInstance* AnimInstance)
 	{
 		return AnimInstance && AnimInstance->IsSlotActive(FAnimSlotGroup::DefaultSlotName);
@@ -36,7 +33,7 @@ UGASPCharacterInteractionComponent::UGASPCharacterInteractionComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
 
-	// Required for subobject RPC routing and Iris replication support.
+	// Needed for RPCs.
 	SetIsReplicatedByDefault(true);
 }
 
@@ -60,7 +57,6 @@ void UGASPCharacterInteractionComponent::GetLifetimeReplicatedProps(TArray<FLife
 
 	FDoRepLifetimeParams Params;
 	Params.bIsPushBased = true;
-	// Replicate to all connections since interaction execution is authority-driven.
 	Params.Condition = COND_None;
 	Params.RepNotifyCondition = REPNOTIFY_OnChanged;
 
@@ -81,7 +77,10 @@ void UGASPCharacterInteractionComponent::FinishInteraction()
 	{
 		if (auto Participant{*It})
 		{
-			Participant->TaskStates.RemoveDataByType(FPoseSearchBlueprintResult::StaticStruct());
+			if (auto* ParticipantInteraction{Participant->FindComponentByClass<UGASPCharacterInteractionComponent>()})
+			{
+				ParticipantInteraction->InteractionResult = {};
+			}
 
 			if (Mesh)
 			{
@@ -97,23 +96,104 @@ void UGASPCharacterInteractionComponent::FinishInteraction()
 	}
 }
 
-void UGASPCharacterInteractionComponent::Server_Interact_Implementation(const FName InteractionType,
-                                                                        const TArray<AActor*>& Candidates)
+UAnimInstance* UGASPCharacterInteractionComponent::GetAnimContext(const AActor* Actor)
+{
+	if (!IsValid(Actor))
+	{
+		return nullptr;
+	}
+
+	if (Actor->Implements<UGASPInteractionInterface>())
+	{
+		return IGASPInteractionInterface::Execute_GetInteractionAnimContext(Actor);
+	}
+
+	const auto* Mesh{Actor->FindComponentByClass<USkeletalMeshComponent>()};
+	return Mesh ? Mesh->GetAnimInstance() : nullptr;
+}
+
+bool UGASPCharacterInteractionComponent::RunInteractionSearch(const UPoseSearchDatabase* Database,
+                                                              const TArray<FName>& InitiatorRoles,
+                                                              const TArray<FName>& TargetRoles,
+                                                              const TArray<AActor*>& Candidates,
+                                                              TArray<FGASPInteractionRep>& OutReps) const
+{
+	// Comes from the client.
+	if (!IsValid(Database))
+	{
+		return false;
+	}
+
+	auto* AnimInstance{GetAnimContext(GetOwner())};
+	if (!AnimInstance || IsInteractionSlotBusy(AnimInstance))
+	{
+		return false;
+	}
+
+	if (Candidates.IsEmpty())
+	{
+		return false;
+	}
+
+	FPoseSearchMotionMatchMultiQuery Query;
+	Query.Database = Database;
+	Query.AnimContextsRoles.Add({AnimInstance, InitiatorRoles});
+
+	for (const auto* Candidate : Candidates)
+	{
+		if (!Candidate)
+		{
+			continue;
+		}
+
+		auto* CandidateAnimInstance{GetAnimContext(Candidate)};
+		if (IsInteractionSlotBusy(CandidateAnimInstance))
+		{
+			continue;
+		}
+
+		Query.AnimContextsRoles.Add({CandidateAnimInstance, TargetRoles});
+	}
+
+	TArray<FPoseSearchBlueprintResult> Results;
+	UPoseSearchInteractionLibrary::MotionMatchMulti({Query}, PoseHistoryName, {}, Results);
+
+	OutReps.Reserve(Results.Num());
+	for (auto It = Results.CreateConstIterator(); It; ++It)
+	{
+		auto* Actor{const_cast<AActor*>(UPoseSearchLibrary::GetActor(*It))};
+		if (!Actor)
+		{
+			continue;
+		}
+
+		auto& Rep{OutReps.AddDefaulted_GetRef()};
+		Rep.Actor = Actor;
+		Rep.Result = *It;
+	}
+
+	return !OutReps.IsEmpty();
+}
+
+void UGASPCharacterInteractionComponent::Server_StartMotionMatchedInteraction_Implementation(UPoseSearchDatabase* Database,
+                                                                                             const TArray<FName>& InitiatorRoles,
+                                                                                             const TArray<FName>& TargetRoles,
+                                                                                             const TArray<AActor*>& Candidates)
 {
 	TArray<FGASPInteractionRep> Reps;
-	if (!RunInteractionSearch(InteractionType, Candidates, Reps))
+	if (!RunInteractionSearch(Database, InitiatorRoles, TargetRoles, Candidates, Reps))
 	{
 		return;
 	}
 
-	Interact_ServerImplementation(Reps);
+	StartInteraction(Reps);
 }
 
-void UGASPCharacterInteractionComponent::Interact_ServerImplementation(const TArray<FGASPInteractionRep>& Reps)
+void UGASPCharacterInteractionComponent::StartInteraction(const TArray<FGASPInteractionRep>& Reps)
 {
 	InteractionReps = Reps;
 
-	// Strip non-replicated AnimContexts before sending; reconstructed locally in PerformInteraction.
+	// AnimContexts are not replicated, PerformInteraction rebuilds them.
 	for (auto& [Actor, Result] : InteractionReps)
 	{
 		Result.AnimContexts.Empty();
@@ -132,7 +212,6 @@ void UGASPCharacterInteractionComponent::OnRep_InteractionReps()
 TArray<TObjectPtr<const UObject>> UGASPCharacterInteractionComponent::MakeAnimContexts(
 	TArrayView<const FGASPInteractionRep> Reps)
 {
-	// Indexed by role for UPoseSearchLibrary::GetActor lookup.
 	int32 NumRoles{0};
 	for (const auto& [Actor, Result] : Reps)
 	{
@@ -194,13 +273,15 @@ void UGASPCharacterInteractionComponent::PerformInteraction_Implementation()
 				PawnAnimInstance->Montage_SetBlendingOutDelegate(BlendOutDelegate, MontageToPlay);
 			}
 
-			// Reattach local AnimContexts for IGASPInteractionInterface consumers.
+			// InteractionReps come without AnimContexts.
 			FPoseSearchBlueprintResult Stored{Rep.Result};
 			Stored.AnimContexts = AnimContexts;
 
-			// Store locally on each machine (driven by replicated InteractionReps).
-			Pawn->TaskStates.AddOrOverwriteData(FInstancedStruct::Make(Stored));
-			
+			if (auto* PawnInteraction{Pawn->FindComponentByClass<UGASPCharacterInteractionComponent>()})
+			{
+				PawnInteraction->InteractionResult = Stored;
+			}
+
 			NewParticipants.Emplace(Pawn);
 		}
 
@@ -217,136 +298,11 @@ void UGASPCharacterInteractionComponent::PerformInteraction_Implementation()
 	Participants.Append(MoveTemp(NewParticipants));
 }
 
-bool UGASPCharacterInteractionComponent::RunInteractionSearch(const FName InteractionType,
-                                                              const TArray<AActor*>& Candidates,
-                                                              TArray<FGASPInteractionRep>& OutReps)
+void UGASPCharacterInteractionComponent::StartMotionMatchedInteraction(UPoseSearchDatabase* Database,
+                                                                       const TArray<FName>& InitiatorRoles,
+                                                                       const TArray<FName>& TargetRoles,
+                                                                       const TArray<AActor*>& Candidates)
 {
-	if (!CharacterOwner.IsValid())
-	{
-		return false;
-	}
-
-	auto* AnimInstance{GetAnimContext(CharacterOwner.Get())};
-	if (!AnimInstance || IsInteractionSlotBusy(AnimInstance))
-	{
-		return false;
-	}
-
-	if (Candidates.IsEmpty())
-	{
-		return false;
-	}
-
-	const auto InteractionTable{
-		CharacterOwner->GetSettings() ? CharacterOwner->GetSettings()->InteractionTable.LoadSynchronous() : nullptr
-	};
-	if (!InteractionTable)
-	{
-		return false;
-	}
-
-	FCharacterInteractionInput InputParam;
-	InputParam.InteractionType = InteractionType;
-	InputParam.Speed = CharacterOwner->GetMoverComponent()->GetVelocity().Size2D();
-	FCharacterInteractionOutput OutputParam;
-
-	auto Context{UChooserFunctionLibrary::MakeChooserEvaluationContext()};
-	Context.AddStructParam(InputParam);
-	Context.OutputArrays.Emplace(static_cast<uint32>(Context.Params.Num()));
-	Context.AddStructParam(OutputParam);
-
-	auto Objects{
-		UChooserFunctionLibrary::EvaluateObjectChooserBaseMulti(
-			Context, UChooserFunctionLibrary::MakeEvaluateChooser(InteractionTable), UPoseSearchDatabase::StaticClass())
-	};
-
-	const auto& OutputValues{Context.OutputArrays[0].OutputValues};
-
-	TArray<FPoseSearchMotionMatchMultiQuery> Queries;
-	Queries.Reserve(Objects.Num());
-
-	for (auto It = Objects.CreateConstIterator(); It; ++It)
-	{
-		const auto& Roles{OutputValues[It.GetIndex()].Get<FCharacterInteractionOutput>()};
-		auto& Query{Queries.AddDefaulted_GetRef()};
-		Query.Database = Cast<UPoseSearchDatabase>(*It);
-		Query.AnimContextsRoles.Add({AnimInstance, Roles.InitiatorRoles});
-
-		for (const auto* Candidate : Candidates)
-		{
-			if (!Candidate)
-			{
-				continue;
-			}
-
-			// Skip candidates already playing an active montage.
-			auto* CandidateAnimInstance{GetAnimContext(Candidate)};
-			if (IsInteractionSlotBusy(CandidateAnimInstance))
-			{
-				continue;
-			}
-
-			Query.AnimContextsRoles.Add({CandidateAnimInstance, Roles.TargetRoles});
-		}
-	}
-
-	TArray<FPoseSearchBlueprintResult> Results;
-	UPoseSearchInteractionLibrary::MotionMatchMulti(Queries, PoseHistoryName, {}, Results);
-
-	// Associate each pose search result with its corresponding actor for replication.
-	OutReps.Reserve(Results.Num());
-	for (auto It = Results.CreateConstIterator(); It; ++It)
-	{
-		auto* Actor{const_cast<AActor*>(UPoseSearchLibrary::GetActor(*It))};
-		if (!Actor)
-		{
-			continue;
-		}
-
-		auto& Rep{OutReps.AddDefaulted_GetRef()};
-		Rep.Actor = Actor;
-		Rep.Result = *It;
-	}
-
-	if (OutReps.IsEmpty())
-	{
-		return false;
-	}
-
-	return true;
-}
-
-void UGASPCharacterInteractionComponent::TryInteract(const FName InteractionType, const TArray<AActor*>& Candidates)
-{
-	const auto* Owner{GetOwner()};
-	if (!Owner || !Owner->HasAuthority())
-	{
-		// Forward request to server when called on client.
-		Server_Interact(InteractionType, Candidates);
-		return;
-	}
-
-	TArray<FGASPInteractionRep> Reps;
-	if (!RunInteractionSearch(InteractionType, Candidates, Reps))
-	{
-		return;
-	}
-
-	Interact_ServerImplementation(Reps);
-}
-
-UAnimInstance* UGASPCharacterInteractionComponent::GetAnimContext(const AActor* Actor)
-{
-	if (!IsValid(Actor))
-	{
-		return nullptr;
-	}
-
-	if (Actor->Implements<UGASPInteractionInterface>())
-	{
-		return IGASPInteractionInterface::Execute_GetInteractionAnimContext(Actor);
-	}
-
-	const auto* Mesh{Actor->FindComponentByClass<USkeletalMeshComponent>()};
-	return Mesh ? Mesh->GetAnimInstance() : nullptr;
+	// On the server this RPC runs locally.
+	Server_StartMotionMatchedInteraction(Database, InitiatorRoles, TargetRoles, Candidates);
 }

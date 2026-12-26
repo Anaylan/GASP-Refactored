@@ -11,7 +11,7 @@
 #include "MovementSet/Modes/MovementMode_Sliding.h"
 #include "MovementSet/Modes/MovementMode_Ragdolling.h"
 #include "MovementSet/Modes/MovementMode_Walking.h"
-#include "MovementSet/Modifiers/MovementModifier_Ragdoll.h"
+#include "MovementSet/Modifiers/RagdollModifierLogic.h"
 #include "Types/MovementTypes.h"
 #include "Types/TagTypes.h"
 
@@ -45,9 +45,7 @@ void UGASPMoverComponent::InitializeComponent()
 	TrajectoryPredictor = NewObject<UMoverTrajectoryPredictor>(this);
 	TrajectoryPredictor->Setup(this);
 
-	// The component is BlueprintSpawnableComponent, so it can be placed on any actor. The motion
-	// warping adapter is the only part that needs an AGASPCharacter; trajectory prediction above
-	// works regardless, so a foreign owner leaves the component usable rather than crashing.
+	// Only motion warping needs an AGASPCharacter.
 	const auto* Character{Cast<AGASPCharacter>(GetOwner())};
 	if (!Character)
 	{
@@ -72,6 +70,8 @@ void UGASPMoverComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
+	RegisterModifier<URagdollModifierLogic>();
+
 	OnMovementModeChanged.AddUniqueDynamic(this, &ThisClass::HandleMovementModeChanged);
 }
 
@@ -86,16 +86,28 @@ void UGASPMoverComponent::InitCollisionParams(FCollisionQueryParams& OutParams,
 
 FGameplayTag UGASPMoverComponent::GetRotationMode() const
 {
+	if (const auto* State{GetSyncState().SyncStateCollection.FindDataByType<FGASPMoverSyncState>()})
+	{
+		return State->RotationMode;
+	}
 	return RotationMode;
 }
 
 FGameplayTag UGASPMoverComponent::GetStanceMode() const
 {
+	if (const auto* State{GetSyncState().SyncStateCollection.FindDataByType<FGASPMoverSyncState>()})
+	{
+		return State->Stance;
+	}
 	return Stance;
 }
 
 FGameplayTag UGASPMoverComponent::GetGait() const
 {
+	if (const auto* State{GetSyncState().SyncStateCollection.FindDataByType<FGASPMoverSyncState>()})
+	{
+		return State->Gait;
+	}
 	return Gait;
 }
 
@@ -115,29 +127,35 @@ void UGASPMoverComponent::OnPostSimulate(const FMoverTimeStep& TimeStep, const F
 {
 	Super::OnPostSimulate(TimeStep, StartingData, EndingData);
 
-	if (auto* CharacterSyncState = EndingData.SyncState.SyncStateCollection.FindMutableDataByType<
-		FGASPMoverSyncState>())
+	// Component fields are not rolled back, so read this tick's input.
+	if (const auto* CharacterInputs{StartingData.InputCmd.InputCollection.FindDataByType<FGASPMoverInputs>()})
 	{
-		CharacterSyncState->Stance = GetStanceMode();
-		CharacterSyncState->Gait = GetGait();
-		CharacterSyncState->RotationMode = GetRotationMode();
+		auto& SyncState{EndingData.SyncState.SyncStateCollection.FindOrAddMutableDataByType<FGASPMoverSyncState>()};
+
+		if (CharacterInputs->Gait.IsValid())
+		{
+			SyncState.Gait = CharacterInputs->Gait;
+		}
+		if (CharacterInputs->RotationMode.IsValid())
+		{
+			SyncState.RotationMode = CharacterInputs->RotationMode;
+		}
+		if (CharacterInputs->Stance.IsValid())
+		{
+			SyncState.Stance = CharacterInputs->Stance;
+		}
 	}
 }
 
 void UGASPMoverComponent::OnMoverPreSimulationTick(const FMoverTimeStep& TimeStep,
                                                    const FMoverInputCmdContext& InputCmd)
 {
-	const auto* LastInput{GetLastInputCmd().InputCollection.FindDataByType<FGASPMoverInputs>()};
 	const auto* CharacterInputs{InputCmd.InputCollection.FindDataByType<FGASPMoverInputs>()};
 
 	const bool bWantsRagdoll{GetNextMovementModeName() == MovementModeNames::Ragdolling};
-	const bool bHasRagdollModifier{FindMovementModifierByType<FMovementModifier_Ragdoll>() != nullptr};
+	const bool bHasRagdollModifier{FindInstancedMovementModifierByLogicClass<URagdollModifierLogic>() != nullptr};
 
-	// Ragdolling owns the capsule through FMovementModifier_Ragdoll, so stance intent is frozen for the whole
-	// episode - neither Crouch() nor UnCrouch(). bWantsToCrouch is a plain component field belonging to neither
-	// the input cmd nor the sync state, while FStanceModifier belongs to the replicated sync state; letting the
-	// two disagree mid-episode costs a modifier group reconcile, which FMovementModifierGroup::ShouldReconcile
-	// compares by index with no tolerance, and a TeleportPhysics through the ragdolling mesh.
+	// Stance is frozen while the ragdoll owns the capsule.
 	if (!bWantsRagdoll && !bHasRagdollModifier && CharacterInputs)
 	{
 		if (CharacterInputs->Stance == StanceTags::Crouching)
@@ -150,72 +168,26 @@ void UGASPMoverComponent::OnMoverPreSimulationTick(const FMoverTimeStep& TimeSte
 		}
 	}
 
-	// Queues the stance modifier. Keeping it ahead of the ragdoll reconcile fixes the order the two are appended
-	// to the modifier group, which FMovementModifierGroup::ShouldReconcile compares by index.
+	// Queues the stance modifier, must stay ahead of the ragdoll one.
 	Super::OnMoverPreSimulationTick(TimeStep, InputCmd);
 
-	const auto* RagdollModifier{FindMovementModifier(RagdollModifierHandle)};
-	// The handle is local and does not survive a rollback, so fall back to a type lookup before deciding.
-	if (!RagdollModifier)
+	if (bWantsRagdoll && !bHasRagdollModifier)
 	{
-		RagdollModifier = FindMovementModifierByType<FMovementModifier_Ragdoll>();
+		QueueInstancedMovementModifier(FQueueInstancedMovementModifierParams(URagdollModifierLogic::StaticClass()));
 	}
-
-	if (bWantsRagdoll)
+	else if (!bWantsRagdoll && bHasRagdollModifier)
 	{
-		// Sole owner of the capsule for the episode. An FStanceModifier that was already running keeps its own
-		// bookkeeping untouched - freezing stance intent above guarantees it neither starts nor ends here - and
-		// FMovementModifier_Ragdoll::OnEnd hands the capsule back in the shape that surviving stance implies.
-		if (!RagdollModifier)
-		{
-			RagdollModifierHandle = QueueMovementModifier(MakeShared<FMovementModifier_Ragdoll>());
-		}
-	}
-	else if (RagdollModifier)
-	{
-		// Cancel through the instance's own handle rather than the cached one, so an orphaned or rolled back
-		// handle still resolves.
-		CancelModifierFromHandle(RagdollModifier->GetHandle());
-		RagdollModifierHandle.Invalidate();
-	}
-
-	if (CharacterInputs)
-	{
-		if (CharacterInputs->RotationMode.IsValid() && RotationMode != CharacterInputs->RotationMode)
-		{
-			RotationMode = CharacterInputs->RotationMode;
-		}
-
-		if (CharacterInputs->Stance.IsValid() && Stance != CharacterInputs->Stance)
-		{
-			Stance = CharacterInputs->Stance;
-		}
-
-		if (CharacterInputs->Gait.IsValid() && Gait != CharacterInputs->Gait)
-		{
-			Gait = CharacterInputs->Gait;
-		}
-
-		if (LastInput)
-		{
-			if (LastInput->Gait != CharacterInputs->Gait)
-			{
-				GaitChanged.Broadcast(LastInput->Gait, CharacterInputs->Gait);
-			}
-			if (LastInput->RotationMode != CharacterInputs->RotationMode)
-			{
-				RotationModeChanged.Broadcast(LastInput->RotationMode, CharacterInputs->RotationMode);
-			}
-			if (LastInput->Stance != CharacterInputs->Stance)
-			{
-				StanceModeChanged.Broadcast(LastInput->Stance, CharacterInputs->Stance);
-			}
-		}
+		// By tag: a modifier from a correction has no handle.
+		CancelFeaturesWithTag(MovementModeTags::Ragdoll, true);
 	}
 }
 
 void UGASPMoverComponent::OnMoverPostFinalize(const FMoverSyncState& SyncState, const FMoverAuxStateContext& AuxState)
 {
+	const auto OldStance{Stance};
+	const auto OldGait{Gait};
+	const auto OldRotationMode{RotationMode};
+
 	if (const auto* CharacterSyncState = SyncState.SyncStateCollection.FindDataByType<FGASPMoverSyncState>())
 	{
 		Stance = CharacterSyncState->Stance;
@@ -224,6 +196,20 @@ void UGASPMoverComponent::OnMoverPostFinalize(const FMoverSyncState& SyncState, 
 	}
 
 	Super::OnMoverPostFinalize(SyncState, AuxState);
+
+	// Broadcast only after all fields are updated.
+	if (OldGait != Gait)
+	{
+		GaitChanged.Broadcast(OldGait, Gait);
+	}
+	if (OldRotationMode != RotationMode)
+	{
+		RotationModeChanged.Broadcast(OldRotationMode, RotationMode);
+	}
+	if (OldStance != Stance)
+	{
+		StanceModeChanged.Broadcast(OldStance, Stance);
+	}
 }
 
 void UGASPMoverComponent::HandleMovementModeChanged(const FName& PreviousMovementModeName,

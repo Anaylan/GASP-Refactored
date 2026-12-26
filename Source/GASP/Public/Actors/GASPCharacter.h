@@ -3,7 +3,6 @@
 #include "GameplayTagContainer.h"
 #include "Interfaces/GASPTargetedActor.h"
 #include "MoverSimulationTypes.h"
-#include "Tasks/TaskDataTypes.h"
 #include "Types/EnumTypes.h"
 #include "Types/MovementTypes.h"
 #include "Types/StructTypes.h"
@@ -43,7 +42,7 @@ class GASP_API AGASPCharacter : public APawn, public IMoverInputProducerInterfac
 
 	UPROPERTY(EditDefaultsOnly, BlueprintGetter=GetPoseMode, ReplicatedUsing=OnRep_PoseMode, Transient)
 	FGameplayTag PoseMode{PoseModeTags::Default};
-	UPROPERTY(BlueprintGetter=GetLocomotionAction, ReplicatedUsing=OnRep_LocomotionAction, Transient)
+	UPROPERTY(BlueprintGetter=GetLocomotionAction, ReplicatedUsing=OnRep_LocomotionAction, Transient) 
 	FGameplayTag LocomotionAction{FGameplayTag::EmptyTag};
 
 	UPROPERTY(BlueprintGetter=GetOverlayMode, BlueprintSetter=SetOverlayMode,
@@ -295,9 +294,6 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Replicated)
 	FGameplayTagContainer GameplayTags;
 
-	UPROPERTY(BlueprintReadOnly, ReplicatedUsing=OnRep_TaskStates)
-	FInstancedStructCollection TaskStates{};
-
 private:
 	UFUNCTION()
 	virtual void OnRep_OverlayMode(const FGameplayTagContainer& OldOverlayMode);
@@ -305,15 +301,13 @@ private:
 	virtual void OnRep_PoseMode(const FGameplayTag& OldPoseMode);
 	UFUNCTION()
 	virtual void OnRep_LocomotionAction(const FGameplayTag& OldLocomotionAction);
-	UFUNCTION()
-	virtual void OnRep_TaskStates(const FInstancedStructCollection& OldTaskStates);
 
 	// Ragdoll
 public:
 	UFUNCTION(BlueprintPure, Category = "GASP|Ragdoll")
 	bool IsRagdolling() const;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Transient, Replicated)
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Transient)
 	TObjectPtr<UCharacterTask_Ragdoll> RagdollTask;
 
 	UFUNCTION(BlueprintCallable, Category = "GASP|Character", meta = (AutoCreateRefTerm = "InjuryState"))

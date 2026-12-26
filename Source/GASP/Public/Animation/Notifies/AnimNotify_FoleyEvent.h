@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "GameplayTagContainer.h"
+#include "Chaos/ChaosEngineInterface.h"
 #include "AnimNotify_FoleyEvent.generated.h"
 
 UCLASS()
@@ -14,9 +15,6 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AnimNotify")
 	FName SocketName{NAME_None};
-	
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AnimNotify", Meta = (ForceInlineRow))
-	TObjectPtr<class UGASPFootstepEffectsSet> DefaultBank{};
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AnimNotify|Debug")
 	FLinearColor VisLogDebugColor{FLinearColor::Black};
@@ -45,9 +43,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AnimNotify", Meta = (ClampMin = 0, ForceUnits = "x"))
 	float PitchMultiplier{1.f};
 
-protected:
-	UGASPFootstepEffectsSet* GetAudioBank(AActor* Owner) const;
+private:
+	/** Traces down from the socket. Unset in the air. */
+	TOptional<EPhysicalSurface> FindSurface(const USkeletalMeshComponent& MeshComp) const;
 
+#if WITH_EDITOR && ALLOW_CONSOLE
+	void DrawDebug(const USkeletalMeshComponent& MeshComp) const;
+#endif
 public:
 	UAnimNotify_FoleyEvent();
 

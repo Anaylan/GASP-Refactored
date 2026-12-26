@@ -23,7 +23,8 @@ public class GASPEditor : ModuleRules
 
 			PrivateDependencyModuleNames.AddRange(new[]
 			{
-				"BlueprintGraph"
+				"AssetDefinition", "AssetTools", "BlueprintGraph", "EngineAssetDefinitions", "Projects", "SlateCore",
+				"UnrealEd"
 			});
 		}
 	}

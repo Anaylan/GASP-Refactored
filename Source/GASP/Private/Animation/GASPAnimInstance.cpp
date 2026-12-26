@@ -16,6 +16,7 @@
 #include "Interfaces/GASPAnimContextInterface.h"
 #include "MovementSet/GASPMoverComponent.h"
 #include "Settings/GASPCharacterSettings.h"
+#include "Tasks/CharacterTask_Ragdoll.h"
 #include "Types/Misc.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(GASPAnimInstance)
@@ -1112,22 +1113,22 @@ bool UGASPAnimInstance::IsLayerOverridden(TSubclassOf<UAnimLayerInterface> Inter
 void UGASPAnimInstance::RefreshRagdollValues()
 {
 	if (!CachedCharacter.IsValid())
-
 	{
 		return;
 	}
 
-	const auto* CharRagdollingState = CachedCharacter->TaskStates.FindDataByType<FRagdollingState>();
-	if (!CharRagdollingState)
+	const auto* RagdollTask{CachedCharacter->RagdollTask.Get()};
+	if (!RagdollTask)
 	{
 		return;
 	}
 
-	RagdollingState.Speed = CharRagdollingState->Speed;
-	RagdollingState.ImpactDirection = CharRagdollingState->ImpactDirection;
-	RagdollingState.RollForceAmount = CharRagdollingState->RollForce.Size();
-	RagdollingState.TimeToImpact = CharRagdollingState->TimeToImpact;
-	RagdollingState.InjuryState = CharRagdollingState->InjuryState;
+	const auto& CharRagdollingState{RagdollTask->GetRagdollingState()};
+	RagdollingState.Speed = CharRagdollingState.Speed;
+	RagdollingState.ImpactDirection = CharRagdollingState.ImpactDirection;
+	RagdollingState.RollForceAmount = CharRagdollingState.RollForce.Size();
+	RagdollingState.TimeToImpact = CharRagdollingState.TimeToImpact;
+	RagdollingState.InjuryState = CharRagdollingState.InjuryState;
 }
 
 FPoseSnapshot& UGASPAnimInstance::SnapshotFinalRagdollPose()

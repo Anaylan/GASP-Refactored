@@ -119,6 +119,16 @@ void AGASPCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 
+	if (Controller)
+	{
+		// Make sure our controller ticks before movement input production does
+		const auto ProduceInputRef{CharacterMotionComponent->FindTickFunction(EMoverTickPhase::ProduceInput)};
+		if (ProduceInputRef.IsValid())
+		{
+			ProduceInputRef.AddEarlierTickFunction(Controller, Controller->PrimaryActorTick);
+		}
+	}
+
 	// Only the authority owns this container. Clients receive it through replication, and the
 	// relative order of BeginPlay and OnRep is not guaranteed, so resetting here could discard
 	// state that has already arrived.
@@ -156,7 +166,7 @@ void AGASPCharacter::BeginPlay()
 
 	OverlayContainerChanged.AddDynamic(this, &ThisClass::OnOverlayModeChanged);
 	PoseModeChanged.AddDynamic(this, &ThisClass::OnPoseModeChanged);
-	
+
 	MoverInputs_PreSim.OrientationIntent = GetActorForwardVector();
 
 	ON_SCOPE_EXIT
@@ -260,15 +270,10 @@ void AGASPCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME_WITH_PARAMS_FAST(ThisClass, LocomotionAction, Parameters);
 
 	// Replicate to everyone.
-	// TaskStates is here rather than above because COND_SkipOwner withheld it from the one
-	// connection that also runs the tasks writing it: the owning client received no task state at
-	// all, so nothing on it could read a state the authority had changed.
 	Parameters.Condition = COND_None;
-	DOREPLIFETIME_WITH_PARAMS_FAST(ThisClass, TaskStates, Parameters);
 	DOREPLIFETIME_WITH_PARAMS_FAST(ThisClass, OverlayTagContainer, Parameters);
 	DOREPLIFETIME_WITH_PARAMS_FAST(ThisClass, PoseMode, Parameters);
 	DOREPLIFETIME_WITH_PARAMS_FAST(ThisClass, GameplayTags, Parameters);
-	DOREPLIFETIME_WITH_PARAMS_FAST(ThisClass, RagdollTask, Parameters);
 }
 
 bool AGASPCharacter::CanSprint()
@@ -852,11 +857,6 @@ void AGASPCharacter::OnRep_PoseMode(const FGameplayTag& OldPoseMode)
 void AGASPCharacter::OnRep_LocomotionAction(const FGameplayTag& OldLocomotionAction)
 {
 	LocomotionActionChanged.Broadcast(OldLocomotionAction, LocomotionAction);
-}
-
-void AGASPCharacter::OnRep_TaskStates(const FInstancedStructCollection& OldTaskStates)
-{
-	TaskStates = OldTaskStates;
 }
 
 void AGASPCharacter::OnMovementModeChanged(const FName& PreviousMovementModeName, const FName& NewMovementModeName)

@@ -23,10 +23,6 @@ enum class ETraversalEventType : uint8
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTraversalSimpleDelegate);
 
-/**
- * Input structure for the traversal chooser system that determines which
- * traversal animations to play
- */
 USTRUCT(BlueprintType)
 struct GASP_API FTraversalChooserInput
 {
@@ -58,9 +54,6 @@ struct GASP_API FTraversalChooserInput
 	FPoseHistoryReference PoseHistory{};
 };
 
-/**
- * Output structure returned by the traversal chooser system
- */
 USTRUCT(BlueprintType)
 struct GASP_API FTraversalChooserOutput
 {
@@ -73,9 +66,6 @@ struct GASP_API FTraversalChooserOutput
 	float MontageStartTime{0.f};
 };
 
-/**
- * Input parameters for performing a traversal check
- */
 USTRUCT(BlueprintType)
 struct GASP_API FTraversalCheckInputs
 {
@@ -95,9 +85,6 @@ struct GASP_API FTraversalCheckInputs
 	float TraceHalfHeight{0.f};
 };
 
-/**
- * Result structure for traversal action attempts
- */
 USTRUCT(BlueprintType)
 struct GASP_API FTraversalResult
 {
@@ -109,9 +96,6 @@ struct GASP_API FTraversalResult
 	bool bMontageSelectionFailed{false};
 };
 
-/**
- * Data structure containing information about traced corners during traversal
- */
 USTRUCT(BlueprintType)
 struct GASP_API FTraceCorners
 {
@@ -125,9 +109,6 @@ struct GASP_API FTraceCorners
 	float DistanceToCorner{0.f};
 };
 
-/**
- * Data structure for ledge detection results
- */
 USTRUCT(BlueprintType)
 struct GASP_API FComputeLedgeData
 {
@@ -146,10 +127,6 @@ struct GASP_API FComputeLedgeData
 	UPROPERTY(BlueprintReadOnly, Category = "Traversal")
 	FVector EndLedgeNormal{FVector::ZeroVector};
 
-	/**
-	 * Converts the ledge data to a readable string format
-	 * @return String representation of the ledge data
-	 */
 	FORCEINLINE FString ToString() const
 	{
 		return FString::Printf(
@@ -162,11 +139,7 @@ struct GASP_API FComputeLedgeData
 	}
 };
 
-/**
- * Component that handles character traversal over and around obstacles such as
- * vaulting, climbing, jumping, etc. Uses a combination of collision detection,
- * motion warping, and animation selection to achieve realistic movement.
- */
+// Vaulting, climbing and hurdling over obstacles.
 UCLASS(ClassGroup = (Custom), meta = (BlueprintSpawnableComponent))
 class GASP_API UGASPTraversalComponent : public UActorComponent
 {
@@ -180,19 +153,15 @@ protected:
 	virtual void OnUnregister() override;
 	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 
-	/** Extracts curve values for a motion warping target. */
 	void ExtractWarpTargetCurveValue(const FName CurveName,
 	                                 const FName WarpTarget, float& Value) const;
 
-	/** Configures front ledge, back ledge, and back floor motion warping targets. */
 	UFUNCTION(BlueprintCallable, Category = "Traversal")
 	void UpdateWarpTargets();
 
-	/** Authoritative traversal action processing. */
 	UFUNCTION(BlueprintCallable, Category = "Traversal")
 	void Traversal_ServerImplementation(const FTraversalCheckResult TraversalRep);
 
-	/** Replicates traversal check result to trigger local montage playback. */
 	UFUNCTION(BlueprintCallable, Category = "Traversal")
 	void OnRep_TraversalResult();
 
@@ -215,31 +184,26 @@ protected:
 	UPROPERTY(BlueprintReadOnly, EditDefaultsOnly, Category = "Traversal")
 	float MinFrontLedgeDepth{37.522631f};
 
-	/** Detects front and back ledges from an obstacle hit. */
 	UFUNCTION(BlueprintCallable, Category = "Traversal")
 	FComputeLedgeData ComputeLedgeData(FHitResult& HitResult) const;
 
-	/** Populates traversal data with computed ledge geometry. */
 	UFUNCTION(BlueprintCallable, Category = "Traversal")
 	void TryAndCalculateLedges(FHitResult& HitResult,
 	                           FTraversalCheckResult& TraversalData);
 
-	/** Traces obstacle corners to identify geometry bounds. */
 	UFUNCTION(BlueprintCallable, Category = "Traversal")
 	FTraceCorners TraceCorners(FHitResult HitResult, const FVector TraceDirection,
 	                           const float TraceLength) const;
 
-	/** Traces along the hit surface plane to locate ledges. */
 	UFUNCTION(BlueprintCallable, Category = "Traversal")
 	bool TraceAlongHitPlane(const FHitResult& HitResult,
 	                        const FVector TraceDirection, const float TraceLength,
 	                        FHitResult& OutHit) const;
 
-	/** Validates that the obstacle surface meets the minimum width requirement. */
+	// True if the surface is wide enough.
 	UFUNCTION(BlueprintCallable, Category = "Traversal")
 	bool TraceWidth(FHitResult HitResult, const FVector Direction) const;
 
-	/** Helper for capsule sweep collision queries. */
 	UFUNCTION(BlueprintCallable, Category = "Traversal")
 	bool SweepTrace(const UWorld* World, FHitResult& HitResult,
 	                const FVector& Start, const FVector& End,
@@ -247,14 +211,13 @@ protected:
 	                ECollisionChannel CollisionChannel);
 
 public:
-	/** Returns collision query parameters ignoring character and attached actors. */
+	// Ignores the character and its attached actors.
 	FCollisionQueryParams GetQueryParams() const;
 
-	/** Evaluates environment clearance, selects an animation, and starts traversal if valid. */
+	// Finds an obstacle, picks an animation and starts the traversal.
 	UFUNCTION(BlueprintCallable, Category = "Traversal")
 	FTraversalResult TryTraversalAction(FTraversalCheckInputs CheckInputs);
 
-	/** Executes selected traversal montage and configures motion warping. */
 	UFUNCTION(BlueprintNativeEvent, Category = "Traversal")
 	void PerformTraversalAction();
 
@@ -273,22 +236,18 @@ public:
 	FOnTraversalSimpleDelegate OnTraversalEnded;
 
 protected:
-	/** Performs initial forward trace to find an obstacle. */
 	bool DetectObstacle(const FTraversalCheckInputs& CheckInputs,
 	                    const FVector& StartLocation, FHitResult& OutHit);
 
-	/** Verifies capsule clearance on the front ledge surface. */
 	bool VerifyFrontLedgeClearance(const FVector& ActorLocation,
 	                               FTraversalCheckResult& TraversalData,
 	                               float CapsuleRadius, float CapsuleHalfHeight,
 	                               FVector& OutCheckLocation);
 
-	/** Measures obstacle depth and tests for back floor presence. */
 	void AnalyzeObstacleDimensions(FTraversalCheckResult& TraversalData,
 	                               const FVector& HasRoomCheckFrontLedgeLocation,
 	                               float CapsuleRadius, float CapsuleHalfHeight);
 
-	/** Evaluates traversal Chooser Table to select matching montage. */
 	bool SelectTraversalMontage(FTraversalCheckResult& TraversalData);
 
 #if WITH_EDITOR

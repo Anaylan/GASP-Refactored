@@ -131,9 +131,11 @@ void UMovementMode_Ragdolling::GenerateMove_Implementation(const FMoverSimContex
 void UMovementMode_Ragdolling::SimulationTick_Implementation(const FSimulationTickParams& Params,
                                                              FMoverTickEndData& OutputState)
 {
+	auto MovingComps{UMovementUtils::GetMovingComponentSet(Params.SimContext)};
+	
 	auto* MoverComp{GetMoverComponent()};
 	const auto& StartState{Params.StartState};
-	auto* UpdatedComponent{Params.MovingComps.UpdatedComponent.Get()};
+	auto* UpdatedComponent{MovingComps.UpdatedComponent.Get()};
 	auto ProposedMove{Params.ProposedMove};
 
 	if (!UpdatedComponent || !MoverComp)
@@ -190,7 +192,7 @@ void UMovementMode_Ragdolling::SimulationTick_Implementation(const FSimulationTi
 
 	if (!MoveDelta.IsNearlyZero() || bIsOrientationChanging)
 	{
-		UMovementUtils::TrySafeMoveUpdatedComponent(Params.MovingComps, MoveDelta, TargetOrientQuat, true, Hit,
+		UMovementUtils::TrySafeMoveUpdatedComponent(MovingComps, MoveDelta, TargetOrientQuat, true, Hit,
 		                                            ETeleportType::None, MoveRecord);
 	}
 
@@ -200,7 +202,7 @@ void UMovementMode_Ragdolling::SimulationTick_Implementation(const FSimulationTi
 		MoverComp->HandleImpact(ImpactParams);
 
 		// Try to slide the remaining distance along the surface.
-		UMovementUtils::TryMoveToSlideAlongSurface(Params.MovingComps, MoveDelta, 1.f - Hit.Time,
+		UMovementUtils::TryMoveToSlideAlongSurface(MovingComps, MoveDelta, 1.f - Hit.Time,
 		                                           TargetOrientQuat, Hit.Normal, Hit, true, MoveRecord);
 	}
 
@@ -211,7 +213,7 @@ void UMovementMode_Ragdolling::SimulationTick_Implementation(const FSimulationTi
 		CommonLegacySettings->FloorSweepDistance, CommonLegacySettings->MaxWalkSlopeCosine,
 		CommonLegacySettings->bUseFlatBaseForFloorChecks
 	};
-	UFloorQueryUtils::FindFloor(Params.MovingComps, FloorCheckSettings, UpdatedComponent->GetComponentLocation(),
+	UFloorQueryUtils::FindFloor(MovingComps, FloorCheckSettings, UpdatedComponent->GetComponentLocation(),
 	                            OUT FloorUnderActor);
 
 	if (FloorUnderActor.IsWalkableFloor())

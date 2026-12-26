@@ -1,6 +1,7 @@
 #include "MovementSet/Transitions/MovementModeTransition_ToSlide.h"
 #include "MoverComponent.h"
 #include "MoverSimulationTypes.h"
+#include "MoveLibrary/MovementUtils.h"
 #include "MovementSet/GASPMoverComponent.h"
 #include "MovementSet/Modes/MovementMode_Sliding.h"
 
@@ -9,7 +10,9 @@
 FTransitionEvalResult UMovementModeTransition_ToSlide::Evaluate_Implementation(
 	const FSimulationTickParams& Params) const
 {
-	const auto* MoverComponent{Cast<UGASPMoverComponent>(Params.MovingComps.MoverComponent.Get())};
+	const auto MovingComps{UMovementUtils::GetMovingComponentSet(Params.SimContext)};
+
+	const auto* MoverComponent{Cast<UGASPMoverComponent>(MovingComps.MoverComponent.Get())};
 
 	// IsCrouching() is the same source MovementModeTransition_FromSlide reads. Using the gameplay
 	// tag here instead would let entry and exit disagree for a frame around the stance change.

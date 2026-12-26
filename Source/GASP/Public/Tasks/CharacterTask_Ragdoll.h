@@ -37,7 +37,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FCharacterRagdollSimpleSignature);
 
 /**
  * Drives character ragdoll episode: enables Chaos physics on skeletal mesh, transitions mover
- * to UMovementMode_Ragdolling, and updates FRagdollingState in AGASPCharacter::TaskStates per frame.
+ * to UMovementMode_Ragdolling, and integrates FRagdollingState per frame (local to each machine, never replicated).
  */
 UCLASS(Blueprintable)
 class GASP_API UCharacterTask_Ragdoll : public UCharacterTask
@@ -46,6 +46,8 @@ class GASP_API UCharacterTask_Ragdoll : public UCharacterTask
 
 public:
 	UCharacterTask_Ragdoll();
+
+	const FRagdollingState& GetRagdollingState() const { return RagdollingState; }
 
 	UPROPERTY(BlueprintAssignable)
 	FCharacterRagdollSimpleSignature OnRagdollStarted;

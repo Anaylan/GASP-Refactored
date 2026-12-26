@@ -15,7 +15,7 @@ class GASP_API IGASPFoleyAudioBankInterface
 
 public:
 	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category="Foley|Audio")
-	UGASPFootstepEffectsSet* GetFootstepEffects(FGameplayTag GameplayTag);
+	UGASPFoleyEffectsSet* GetFootstepEffects(FGameplayTag GameplayTag);
 	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category="Foley|Audio")
 	bool CanPlayFootstepEffects();
 };

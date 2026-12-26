@@ -111,12 +111,10 @@ void UGASPTraversalComponent::UpdateWarpTargets()
 		return;
 	}
 
-	// Add front ledge target
 	MotionWarpingComponent->AddOrUpdateWarpTargetFromLocationAndRotation(
 		NAME_FrontLedge, TraversalCheckResult.FrontLedgeLocation + FVector(0.f, 0.f, .5f),
 		FRotationMatrix::MakeFromX(-TraversalCheckResult.FrontLedgeNormal).Rotator());
 
-	// Process hurdle or vault
 	float DistanceFromFrontLedgeToBackLedge{0.f};
 	if (TraversalCheckResult.ActionType == LocomotionActionTags::Hurdle ||
 		TraversalCheckResult.ActionType == LocomotionActionTags::Vault)
@@ -132,7 +130,6 @@ void UGASPTraversalComponent::UpdateWarpTargets()
 		MotionWarpingComponent->RemoveWarpTarget(NAME_BackLedge);
 	}
 
-	// Process hurdle-specific targets
 	if (TraversalCheckResult.ActionType == LocomotionActionTags::Hurdle)
 	{
 		float DistanceFromFrontLedgeToBackFloor{0.f};
@@ -172,7 +169,6 @@ FTraversalResult UGASPTraversalComponent::TryTraversalAction(FTraversalCheckInpu
 
 	FTraversalCheckResult NewTraversalCheckResult;
 
-	// Step 1: Perform a trace to find a Traversable Level Block
 	FVector StartLocation = ActorLocation + CheckInputs.TraceOriginOffset;
 	FHitResult Hit;
 	if (!DetectObstacle(CheckInputs, StartLocation, Hit))
@@ -203,7 +199,6 @@ FTraversalResult UGASPTraversalComponent::TryTraversalAction(FTraversalCheckInpu
 	DrawDebugLedges(NewTraversalCheckResult);
 #endif
 
-	// Step 2: Verify clearance room to the front ledge
 	FVector HasRoomCheckFrontLedgeLocation;
 	if (!VerifyFrontLedgeClearance(ActorLocation, NewTraversalCheckResult,
 	                               CapsuleRadius, CapsuleHalfHeight,
@@ -212,12 +207,10 @@ FTraversalResult UGASPTraversalComponent::TryTraversalAction(FTraversalCheckInpu
 		return {true, false};
 	}
 
-	// Step 3: Analyze top and back obstacle dimensions
 	AnalyzeObstacleDimensions(NewTraversalCheckResult,
 	                          HasRoomCheckFrontLedgeLocation, CapsuleRadius,
 	                          CapsuleHalfHeight);
 
-	// Step 4: Evaluate chooser and select montage
 	if (!SelectTraversalMontage(NewTraversalCheckResult))
 	{
 		return {true, false};
@@ -506,13 +499,17 @@ void UGASPTraversalComponent::OnCompleteTraversal(FName NotifyName)
 	                                            false);
 	MeshComponent->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
 
-	const auto MovementMode{
-		TraversalCheckResult.ActionType ==
-		LocomotionActionTags::Vault
-			? DefaultModeNames::Falling
-			: DefaultModeNames::Walking
-	};
-	MoverComponent->QueueNextMode(MovementMode);
+	// Another mode, such as a ragdoll, may have already taken over
+	if (MoverComponent->GetNextMovementModeName() == DefaultModeNames::Flying)
+	{
+		const auto MovementMode{
+			TraversalCheckResult.ActionType ==
+			LocomotionActionTags::Vault
+				? DefaultModeNames::Falling
+				: DefaultModeNames::Walking
+		};
+		MoverComponent->QueueNextMode(MovementMode);
+	}
 
 	OnTraversalEnded.Broadcast();
 }

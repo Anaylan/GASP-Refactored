@@ -130,11 +130,6 @@ void UCharacterTask_Ragdoll::OnDestroy(bool bInOwnerFinished)
 		PhysicsControlComponent->ApplySelectedProfile();
 	}
 
-	if (Character.IsValid())
-	{
-		Character->TaskStates.RemoveDataByType(FRagdollingState::StaticStruct());
-	}
-
 	Mesh.Reset();
 	CapsuleComponent.Reset();
 	PhysicsControlComponent.Reset();
@@ -165,7 +160,6 @@ void UCharacterTask_Ragdoll::TickTask(float DeltaTime)
 	RefreshRagdollPhysicsStrengthsFromCurves();
 
 	RagdollingState.AppliedProfileName = PhysicsControlComponent->GetAppliedProfileName();
-	Character->TaskStates.AddOrOverwriteData(FInstancedStruct::Make(RagdollingState));
 }
 
 void UCharacterTask_Ragdoll::RefreshRagdollImpactDirection()

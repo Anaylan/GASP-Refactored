@@ -55,17 +55,16 @@ public:
 
 	virtual void OnPostSimulate(const FMoverTimeStep& TimeStep, const FMoverTickStartData& StartingData,
 	                            OUT FMoverTickEndData& EndingData) override;
-
+ 
 protected:
 	virtual void OnMoverPreSimulationTick(const FMoverTimeStep& TimeStep,
 	                                      const FMoverInputCmdContext& InputCmd) override;
 	virtual void OnMoverPostFinalize(const FMoverSyncState& SyncState, const FMoverAuxStateContext& AuxState) override;
-
+ 
 	UFUNCTION()
 	void HandleMovementModeChanged(const FName& PreviousMovementModeName, const FName& NewMovementModeName);
+	
 private:
-	FMovementModifierHandle RagdollModifierHandle;
-
 	FGameplayTag Stance{StanceTags::Standing};
 	FGameplayTag Gait{GaitTags::Run};
 	FGameplayTag RotationMode{RotationTags::OrientToMovement};

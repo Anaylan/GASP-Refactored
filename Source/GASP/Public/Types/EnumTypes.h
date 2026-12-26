@@ -49,14 +49,6 @@ enum class EEarlyTransitionDestination : uint8
 	TransitionToLoop UMETA(DisplayName = "Transition To Loop")
 };
 
-UENUM(BlueprintType, meta = (ScriptName = "EFoleyEventSide"))
-enum class EFoleyEventSide : uint8
-{
-	None UMETA(DisplayName = "None"),
-	Left UMETA(DisplayName = "Left"),
-	Right UMETA(DisplayName = "Right")
-};
-
 UENUM(BlueprintType, meta = (ScriptName = "ETraversalBlendOutCondition"))
 enum class ETraversalBlendOutCondition : uint8
 {
